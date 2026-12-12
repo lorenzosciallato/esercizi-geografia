@@ -153,11 +153,102 @@ def phase_cut():
             open(f'/tmp/{k}.txt','w').write(''.join(f"file '{p}'\n" for p in parts))
             subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',f'/tmp/{k}.txt','-c','copy','-movflags','+faststart',out],check=False)
         log('cut',k,len(parts),os.path.getsize(out) if os.path.exists(out) else 0)
+
+PBAD=re.compile(r'map|flag|seal|logo|coat|locator|chart|graph|portrait|mayor|governor|president|senator|icon|symbol|diagram|population|climate|census|signature|wordmark|player|jersey|team|game| vs|headshot|official|congress|speaking|speech|\bsen\b|\brep\b|crop|montage|collage|poster|painting|engraving|stamp|plan |plat|pyramid|satellite|landsat|iss0|nasa|commons-logo|edit-clear|question|ambox|wik',re.I)
+def phase_photos():
+    from PIL import Image,ImageDraw; import io
+    os.makedirs('out/ph',exist_ok=True); PH=DATA.setdefault('photos',{})
+    for k,title in CITY.items():
+        if k in PH: continue
+        pg=[];cont={}
+        for _ in range(4):
+            d=api('en.wikipedia.org',action='query',generator='images',gimlimit=100,titles=title,redirects=1,prop='imageinfo',iiprop='size|mime|url|extmetadata',iiurlwidth=800,iiextmetadatafilter='LicenseShortName|Artist|ImageDescription',**cont)
+            pg+=d.get('query',{}).get('pages',[])
+            if 'continue' in d: cont=d['continue']
+            else: break
+            time.sleep(0.4)
+        c=[]
+        for p in pg:
+            ii=(p.get('imageinfo') or [{}])[0]; t=p['title'].replace('File:','')
+            if ii.get('mime')!='image/jpeg' or PBAD.search(t): continue
+            w,h=ii.get('width',0),ii.get('height',1)
+            if w<1100 or not 1.2<=w/h<=2.3: continue
+            m=ii.get('extmetadata',{}); lic=m.get('LicenseShortName',{}).get('value','')
+            if not re.search(r'public domain|cc0|cc by|pd',lic,re.I) or re.search(r'-nc|-nd',lic,re.I): continue
+            cl=lambda x:re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',x)).strip()
+            c.append({'t':t,'lic':lic,'art':cl(m.get('Artist',{}).get('value',''))[:60],'d':cl(m.get('ImageDescription',{}).get('value',''))[:160],'u':ii.get('thumburl')})
+        if len(c)>10: c=[c[round(j*(len(c)-1)/9)] for j in range(10)]
+        got=[]
+        for x in c:
+            f=f'out/ph/{k}_{len(got)}.jpg'
+            if save_img(x.pop('u'),f,800): got.append(x)
+            time.sleep(0.7)
+        PH[k]=got; log('photos',k,len(pg),len(got)); dump()
+    ks=list(PH); 
+    for n in range(0,len(ks),8):
+        s=Image.new('RGB',(1500,8*104),'white'); d=ImageDraw.Draw(s)
+        for r,k in enumerate(ks[n:n+8]):
+            d.text((2,r*104+40),k,fill='black')
+            for j in range(len(PH[k])):
+                try:
+                    im=Image.open(f'out/ph/{k}_{j}.jpg'); im.thumbnail((138,100)); s.paste(im,(100+j*140,r*104+2)); d.text((102+j*140,r*104+2),str(j),fill='red')
+                except Exception: pass
+        s.save(f'out/sheets/ph_{n//8}.jpg',quality=60)
+def dl(v,f,cap=45_000_000):
+    if os.path.exists(f) and os.path.getsize(f)>20000: return True
+    for i in range(4):
+        try:
+            r=urllib.request.urlopen(urllib.request.Request(v['src'],headers={'User-Agent':UA}),timeout=90)
+            with open(f,'wb') as o:
+                n=0
+                while n<cap:
+                    b=r.read(1<<20)
+                    if not b: break
+                    o.write(b); n+=len(b)
+            return True
+        except Exception as e: err=str(e); time.sleep(5+10*i)
+    log('DLFAIL',v['t'][:60],err[:80]); return False
+def phase_sheets():
+    from PIL import Image,ImageDraw
+    os.makedirs('out/sheets',exist_ok=True); os.makedirs('/tmp/v',exist_ok=True)
+    rows=[]
+    for k,P in DATA['videos'].items():
+        for i,v in enumerate(P):
+            f=f'/tmp/v/{k}_{i}.webm'
+            if not dl(v,f): continue
+            fr=[]
+            for j in range(12):
+                ts=v['dur']*(j+0.5)/12; o=f'/tmp/v/{k}_{i}_{j}.jpg'
+                subprocess.run(['ffmpeg','-v','error','-y','-ss',f'{ts:.1f}','-i',f,'-frames:v','1','-vf','scale=120:90:force_original_aspect_ratio=decrease,pad=120:90:(ow-iw)/2:(oh-ih)/2','-q:v','7',o],timeout=120,check=False)
+                fr.append(o)
+            rows.append((k,i,v,fr)); os.remove(f); log('vs',k,i,sum(os.path.exists(x) for x in fr)); time.sleep(1)
+    for n in range(0,len(rows),10):
+        s=Image.new('RGB',(1440,10*104),'white'); d=ImageDraw.Draw(s)
+        for r,(k,i,v,fr) in enumerate(rows[n:n+10]):
+            d.text((2,r*104),f"{k} #{i} | {v['yr']} | {v['dur']}s | {v['t'][:150]}",fill='black')
+            for j,o in enumerate(fr):
+                try: s.paste(Image.open(o),(j*120,r*104+13))
+                except Exception: pass
+        s.save(f'out/sheets/vs_{n//10:02d}.jpg',quality=55)
+def phase_cut2():
+    cuts=json.load(open('cuts.json')); os.makedirs('out/video',exist_ok=True); os.makedirs('/tmp/v',exist_ok=True)
+    for k,segs in cuts.items():
+        out=f'out/video/{k}.mp4'; parts=[]
+        if os.path.exists(out): continue
+        for j,(i,ss,dd) in enumerate(segs):
+            v=DATA['videos'][k][i]; f=f'/tmp/v/{k}_{i}.webm'; o=f'/tmp/v/{k}_p{j}.mp4'
+            if not dl(v,f,200_000_000): continue
+            subprocess.run(['ffmpeg','-v','error','-y','-ss',str(ss),'-i',f,'-t',str(dd),'-an','-vf','scale=640:480:force_original_aspect_ratio=increase,crop=640:480,fps=24,setsar=1','-c:v','libx264','-crf','30','-preset','slow','-pix_fmt','yuv420p',o],timeout=900,check=False)
+            if os.path.exists(o) and os.path.getsize(o)>5000: parts.append(o)
+            time.sleep(1)
+        if parts:
+            open(f'/tmp/{k}.txt','w').write(''.join(f"file '{p}'\n" for p in parts))
+            subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',f'/tmp/{k}.txt','-c','copy','-movflags','+faststart',out],check=False)
+        log('cut',k,len(parts),os.path.getsize(out) if os.path.exists(out) else 0)
 ph=open('run.txt').read().split()[0]; log('=== phase',ph,time.strftime('%H:%M:%S'))
 try:
-    if ph=='data': phase_data(); phase_pick()
-    elif ph=='pick': phase_pick()
-    elif ph=='cut': phase_cut()
+    if ph=='media': phase_photos(); phase_sheets()
+    elif ph=='cut': phase_cut2()
 except Exception as e:
     import traceback; log('ERROR',traceback.format_exc()[-600:])
 log('=== end',time.strftime('%H:%M:%S'))
