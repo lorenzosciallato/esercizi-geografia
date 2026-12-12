@@ -245,10 +245,30 @@ def phase_cut2():
             open(f'/tmp/{k}.txt','w').write(''.join(f"file '{p}'\n" for p in parts))
             subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',f'/tmp/{k}.txt','-c','copy','-movflags','+faststart',out],check=False)
         log('cut',k,len(parts),os.path.getsize(out) if os.path.exists(out) else 0)
+
+def itx(en):
+    d=api('en.wikipedia.org',action='query',prop='langlinks',lllang='it',lllimit=5,titles=en,redirects=1)
+    try: it=d['query']['pages'][0]['langlinks'][0]['title']
+    except Exception: return None
+    time.sleep(0.3)
+    d=api('it.wikipedia.org',action='query',prop='extracts',explaintext=1,exsectionformat='wiki',titles=it,redirects=1)
+    try: x=d['query']['pages'][0]['extract']
+    except Exception: return None
+    return {'t':it,'x':x[:9000]}
+def phase_wiki():
+    W={'teams':{},'cities':{}}
+    for tid,name,lg in json.load(open('teams-min.json')):
+        en=name.replace('St Louis','St. Louis')
+        if name=='Texas Rangers': en='Texas Rangers (baseball)'
+        W['teams'][tid]=itx(en); log('wiki',tid,bool(W['teams'][tid])); time.sleep(0.4)
+    for k,title in CITY.items():
+        W['cities'][k]=itx(title); log('wikic',k,bool(W['cities'][k])); time.sleep(0.4)
+    json.dump(W,open('out/wiki.json','w'),ensure_ascii=False)
 ph=open('run.txt').read().split()[0]; log('=== phase',ph,time.strftime('%H:%M:%S'))
 try:
     if ph=='media': phase_sheets()
     elif ph=='cut': phase_cut2()
+    elif ph=='wiki': phase_wiki()
 except Exception as e:
     import traceback; log('ERROR',traceback.format_exc()[-600:])
 log('=== end',time.strftime('%H:%M:%S'))
