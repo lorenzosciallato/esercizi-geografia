@@ -184,7 +184,7 @@ def phase_photos():
             if save_img(x.pop('u'),f,800): got.append(x)
             time.sleep(0.7)
         PH[k]=got; log('photos',k,len(pg),len(got)); dump()
-    ks=list(PH); 
+    ks=list(PH); os.makedirs('out/sheets',exist_ok=True)
     for n in range(0,len(ks),8):
         s=Image.new('RGB',(1500,8*104),'white'); d=ImageDraw.Draw(s)
         for r,k in enumerate(ks[n:n+8]):
@@ -247,7 +247,7 @@ def phase_cut2():
         log('cut',k,len(parts),os.path.getsize(out) if os.path.exists(out) else 0)
 ph=open('run.txt').read().split()[0]; log('=== phase',ph,time.strftime('%H:%M:%S'))
 try:
-    if ph=='media': phase_photos(); phase_sheets()
+    if ph=='media': phase_sheets()
     elif ph=='cut': phase_cut2()
 except Exception as e:
     import traceback; log('ERROR',traceback.format_exc()[-600:])
