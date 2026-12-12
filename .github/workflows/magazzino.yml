@@ -1,0 +1,22 @@
+name: magazzino
+on:
+  push:
+    branches: [magazzino-sport]
+    paths: ['run.txt']
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q pillow
+      - run: python3 fetch.py
+      - if: always()
+        run: |
+          git config user.name "magazzino-bot"
+          git config user.email "magazzino-bot@users.noreply.github.com"
+          git add -A out
+          git commit -qm "magazzino: risultati [skip ci]" || true
+          git push
