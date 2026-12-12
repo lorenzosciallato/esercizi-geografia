@@ -219,3 +219,73 @@ sheet newark 0 0
 sheet oakland 0 0
 sheet oakland 1 0
 === end 22:57:40
+=== phase media 23:01:37
+photos denver 156 10
+photos saltlake 194 10
+photos losangeles 228 10
+photos phoenix 160 10
+photos miami 148 10
+photos tampa 184 10
+photos stpetersburg 114 10
+photos oklahomacity 144 10
+photos raleigh 178 10
+photos seattle 170 10
+photos minneapolis 152 10
+photos saintpaul 128 10
+photos toronto 223 10
+photos milwaukee 162 10
+photos chicago 210 10
+photos memphis 124 10
+photos sanjose 217 10
+photos neworleans 190 10
+photos stlouis 207 10
+photos baltimore 134 10
+photos atlanta 206 10
+photos jacksonville 225 10
+photos charlotte 130 10
+photos detroit 203 10
+photos cincinnati 162 10
+photos nashville 156 10
+photos pittsburgh 220 10
+photos philadelphia 202 10
+photos cleveland 211 10
+photos washington 203 10
+photos kansascity 170 10
+photos sandiego 213 10
+photos newyork 220 10
+photos boston 120 10
+photos arlington 40 10
+photos dallas 234 10
+photos portland 178 10
+photos sanfrancisco 209 10
+photos calgary 144 10
+photos columbus 170 10
+photos buffalo 152 10
+photos vancouver 194 10
+photos lasvegas 156 10
+photos sacramento 206 10
+photos sanantonio 140 10
+photos houston 186 10
+photos montreal 218 10
+photos greenbay 102 10
+photos edmonton 152 10
+photos winnipeg 120 10
+photos indianapolis 202 10
+photos orlando 170 10
+photos ottawa 118 10
+photos anaheim 40 8
+photos newark 168 10
+photos oakland 188 10
+photos brooklyn 146 10
+ERROR st):
+  File "/home/runner/work/esercizi-geografia/esercizi-geografia/fetch.py", line 250, in <module>
+    if ph=='media': phase_photos(); phase_sheets()
+                    ~~~~~~~~~~~~^^
+  File "/home/runner/work/esercizi-geografia/esercizi-geografia/fetch.py", line 196, in phase_photos
+    s.save(f'out/sheets/ph_{n//8}.jpg',quality=60)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/PIL/Image.py", line 2707, in save
+    fp = builtins.open(filename, "w+b")
+FileNotFoundError: [Errno 2] No such file or directory: 'out/sheets/ph_0.jpg'
+
+=== end 23:12:39
